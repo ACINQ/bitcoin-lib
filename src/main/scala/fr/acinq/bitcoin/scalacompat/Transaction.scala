@@ -155,14 +155,9 @@ case class ScriptWitness(stack: Seq[ByteVector]) extends BtcSerializable[ScriptW
   override def serializer: BtcSerializer[ScriptWitness] = ScriptWitness
 }
 
-object Transaction extends BtcSerializer[Transaction] {
-  /**
-   *
-   * @param version protocol version (and NOT transaction version !)
-   * @return true if protocol version specifies that witness data is to be serialized
-   */
-  def serializeTxWitness(version: Long): Boolean = fr.acinq.bitcoin.Transaction.serializeTxWitness(version)
+case class SpentOutputs(outputs: Seq[TxOut])
 
+object Transaction extends BtcSerializer[Transaction] {
   override def read(input: InputStream, protocolVersion: Long): Transaction = {
     val tx = fr.acinq.bitcoin.Transaction.read(InputStreamWrapper(input), protocolVersion)
     tx
@@ -176,132 +171,13 @@ object Transaction extends BtcSerializer[Transaction] {
     fr.acinq.bitcoin.Transaction.validate(input)
   }
 
-  def baseSize(tx: Transaction, protocolVersion: Long = PROTOCOL_VERSION): Int = fr.acinq.bitcoin.Transaction.baseSize(scala2kmp(tx), protocolVersion)
+  def baseSize(tx: Transaction, protocolVersion: Long = PROTOCOL_VERSION): Int = tx.kmp.baseSize(protocolVersion)
 
-  def totalSize(tx: Transaction, protocolVersion: Long = PROTOCOL_VERSION): Int = fr.acinq.bitcoin.Transaction.totalSize(scala2kmp(tx), protocolVersion)
+  def totalSize(tx: Transaction, protocolVersion: Long = PROTOCOL_VERSION): Int = tx.kmp.totalSize(protocolVersion)
 
-  def weight(tx: Transaction, protocolVersion: Long = PROTOCOL_VERSION): Int = totalSize(tx, protocolVersion) + 3 * baseSize(tx, protocolVersion)
+  def weight(tx: Transaction, protocolVersion: Long = PROTOCOL_VERSION): Int = tx.kmp.weight(protocolVersion)
 
-  def isCoinbase(input: Transaction): Boolean = input.txIn.size == 1 && OutPoint.isCoinbase(input.txIn.head.outPoint)
-
-  /**
-   * prepare a transaction for signing a specific input
-   *
-   * @param tx                   input transaction
-   * @param inputIndex           index of the tx input that is being processed
-   * @param previousOutputScript public key script of the output claimed by this tx input
-   * @param sighashType          signature hash type
-   * @return a new transaction with proper inputs and outputs according to SIGHASH_TYPE rules
-   */
-  def prepareForSigning(tx: Transaction, inputIndex: Int, previousOutputScript: ByteVector, sighashType: Int): Transaction = {
-    tx.prepareForSigning(inputIndex, previousOutputScript, sighashType)
-  }
-
-  /**
-   * hash a tx for signing (pre-segwit)
-   *
-   * @param tx                   input transaction
-   * @param inputIndex           index of the tx input that is being processed
-   * @param previousOutputScript public key script of the output claimed by this tx input
-   * @param sighashType          signature hash type
-   * @return a hash which can be used to sign the referenced tx input
-   */
-  def hashForSigning(tx: Transaction, inputIndex: Int, previousOutputScript: ByteVector, sighashType: Int): ByteVector32 = {
-    ByteVector32(ByteVector.view(fr.acinq.bitcoin.Transaction.hashForSigning(tx, inputIndex, previousOutputScript.toArrayUnsafe, sighashType)))
-  }
-
-  /**
-   * hash a tx for signing (pre-segwit)
-   *
-   * @param tx                   input transaction
-   * @param inputIndex           index of the tx input that is being processed
-   * @param previousOutputScript public key script of the output claimed by this tx input
-   * @param sighashType          signature hash type
-   * @return a hash which can be used to sign the referenced tx input
-   */
-  def hashForSigning(tx: Transaction, inputIndex: Int, previousOutputScript: Seq[ScriptElt], sighashType: Int): ByteVector32 =
-    hashForSigning(tx, inputIndex, Script.write(previousOutputScript), sighashType)
-
-  /**
-   * hash a tx for signing
-   *
-   * @param tx                   input transaction
-   * @param inputIndex           index of the tx input that is being processed
-   * @param previousOutputScript public key script of the output claimed by this tx input
-   * @param sighashType          signature hash type
-   * @param amount               amount of the output claimed by this input
-   * @return a hash which can be used to sign the referenced tx input
-   */
-  def hashForSigning(tx: Transaction, inputIndex: Int, previousOutputScript: ByteVector, sighashType: Int, amount: Satoshi, signatureVersion: Int): ByteVector32 = {
-    tx.hashForSigning(inputIndex, previousOutputScript, sighashType, amount, signatureVersion)
-  }
-
-  /**
-   * hash a tx for signing
-   *
-   * @param tx                   input transaction
-   * @param inputIndex           index of the tx input that is being processed
-   * @param previousOutputScript public key script of the output claimed by this tx input
-   * @param sighashType          signature hash type
-   * @param amount               amount of the output claimed by this input
-   * @return a hash which can be used to sign the referenced tx input
-   */
-  def hashForSigning(tx: Transaction, inputIndex: Int, previousOutputScript: Seq[ScriptElt], sighashType: Int, amount: Satoshi, signatureVersion: Int): ByteVector32 =
-    hashForSigning(tx, inputIndex, Script.write(previousOutputScript), sighashType, amount, signatureVersion)
-
-  /**
-   * @param tx          transaction to sign
-   * @param inputIndex  index of the transaction input being signed
-   * @param inputs      UTXOs spent by this transaction
-   * @param sighashType signature hash type
-   * @param sigVersion  signature version
-   * @param tapleaf_opt when spending a tapscript, the hash of the corresponding script leaf must be provided
-   * @param annex_opt   (optional) taproot annex
-   */
-  def hashForSigningSchnorr(tx: Transaction, inputIndex: Int, inputs: Seq[TxOut], sighashType: Int, sigVersion: Int, tapleaf_opt: Option[ByteVector32] = None, annex_opt: Option[ByteVector] = None): ByteVector32 = {
-    tx.hashForSigningSchnorr(inputIndex, inputs, sighashType, sigVersion, tapleaf_opt, annex_opt)
-  }
-
-  /** Use this function when spending a taproot key path. */
-  def hashForSigningTaprootKeyPath(tx: Transaction, inputIndex: Int, inputs: Seq[TxOut], sighashType: Int, annex_opt: Option[ByteVector] = None): ByteVector32 = {
-    tx.hashForSigningTaprootKeyPath(inputIndex, inputs, sighashType, annex_opt)
-  }
-
-  /** Use this function when spending a taproot script path. */
-  def hashForSigningTaprootScriptPath(tx: Transaction, inputIndex: Int, inputs: Seq[TxOut], sighashType: Int, tapleaf: ByteVector32, annex_opt: Option[ByteVector] = None): ByteVector32 = {
-    tx.hashForSigningTaprootScriptPath(inputIndex, inputs, sighashType, tapleaf, annex_opt)
-  }
-
-  /**
-   * sign a tx input
-   *
-   * @param tx                   input transaction
-   * @param inputIndex           index of the tx input that is being processed
-   * @param previousOutputScript public key script of the output claimed by this tx input
-   * @param sighashType          signature hash type, which will be appended to the signature
-   * @param amount               amount of the output claimed by this tx input
-   * @param signatureVersion     signature version (1: segwit, 0: pre-segwit)
-   * @param privateKey           private key
-   * @return the encoded signature (DER + sighash byte) of this tx for this specific tx input
-   */
-  def signInput(tx: Transaction, inputIndex: Int, previousOutputScript: ByteVector, sighashType: Int, amount: Satoshi, signatureVersion: Int, privateKey: PrivateKey): ByteVector = {
-    tx.signInput(inputIndex, previousOutputScript, sighashType, amount, signatureVersion, privateKey)
-  }
-
-  /**
-   * sign a tx input
-   *
-   * @param tx                   input transaction
-   * @param inputIndex           index of the tx input that is being processed
-   * @param previousOutputScript public key script of the output claimed by this tx input
-   * @param sighashType          signature hash type, which will be appended to the signature
-   * @param amount               amount of the output claimed by this tx input
-   * @param signatureVersion     signature version (1: segwit, 0: pre-segwit)
-   * @param privateKey           private key
-   * @return the encoded signature (DER + sighash byte) of this tx for this specific tx input
-   */
-  def signInput(tx: Transaction, inputIndex: Int, previousOutputScript: Seq[ScriptElt], sighashType: Int, amount: Satoshi, signatureVersion: Int, privateKey: PrivateKey): ByteVector =
-    signInput(tx, inputIndex, Script.write(previousOutputScript), sighashType, amount, signatureVersion, privateKey)
+  def isCoinbase(input: Transaction): Boolean = input.isCoinbase
 
   /**
    * @param sig ECDSA signature in compact format
@@ -309,44 +185,6 @@ object Transaction extends BtcSerializer[Transaction] {
    * @return an ECDSA signature in the format used in transaction witnesses: DER encoded followed by a sighash byte
    */
   def encodeWitnessEcdsaSig(sig: ByteVector64, sighashType: Int): ByteVector = ByteVector.view(fr.acinq.bitcoin.Transaction.encodeWitnessEcdsaSig(sig, sighashType))
-
-  /**
-   * Sign a taproot tx input, using the internal key path.
-   *
-   * @param privateKey     private key.
-   * @param tx             input transaction.
-   * @param inputIndex     index of the tx input that is being signed.
-   * @param inputs         list of all UTXOs spent by this transaction.
-   * @param sighashType    signature hash type, which will be appended to the signature (if not default).
-   * @param scriptTree_opt tapscript tree of the signed input, if it has script paths.
-   * @return the schnorr signature of this tx for this specific tx input.
-   */
-  def signInputTaprootKeyPath(privateKey: PrivateKey, tx: Transaction, inputIndex: Int, inputs: Seq[TxOut], sighashType: Int, scriptTree_opt: Option[ScriptTree], annex_opt: Option[ByteVector] = None, auxrand32: Option[ByteVector32] = None): ByteVector64 = {
-    tx.signInputTaprootKeyPath(privateKey, inputIndex, inputs, sighashType, scriptTree_opt, annex_opt, auxrand32)
-  }
-
-  /**
-   * Sign a taproot tx input, using one of its script paths.
-   *
-   * @param privateKey  private key.
-   * @param tx          input transaction.
-   * @param inputIndex  index of the tx input that is being signed.
-   * @param inputs      list of all UTXOs spent by this transaction.
-   * @param sighashType signature hash type, which will be appended to the signature (if not default).
-   * @param tapleaf     tapscript leaf hash of the script that is being spent.
-   * @return the schnorr signature of this tx for this specific tx input and the given script leaf.
-   */
-  def signInputTaprootScriptPath(privateKey: PrivateKey, tx: Transaction, inputIndex: Int, inputs: Seq[TxOut], sighashType: Int, tapleaf: ByteVector32, annex_opt: Option[ByteVector] = None, auxrand32: Option[ByteVector32] = None): ByteVector64 = {
-    tx.signInputTaprootScriptPath(privateKey, inputIndex, inputs, sighashType, tapleaf, annex_opt, auxrand32)
-  }
-
-  def correctlySpends(tx: Transaction, previousOutputs: Map[OutPoint, TxOut], scriptFlags: Int): Unit = {
-    tx.correctlySpends(previousOutputs, scriptFlags)
-  }
-
-  def correctlySpends(tx: Transaction, inputs: Seq[Transaction], scriptFlags: Int): Unit = {
-    tx.correctlySpends(inputs, scriptFlags)
-  }
 }
 
 /**
@@ -434,18 +272,6 @@ case class Transaction(version: Long, txIn: Seq[TxIn], txOut: Seq[TxOut], lockTi
   def weight(protocolVersion: Long = PROTOCOL_VERSION): Int = kmp.weight(protocolVersion)
 
   /**
-   * prepare a transaction for signing a specific input
-   *
-   * @param inputIndex           index of the tx input that is being processed
-   * @param previousOutputScript public key script of the output claimed by this tx input
-   * @param sighashType          signature hash type
-   * @return a new transaction with proper inputs and outputs according to SIGHASH_TYPE rules
-   */
-  def prepareForSigning(inputIndex: Int, previousOutputScript: ByteVector, sighashType: Int): Transaction = {
-    kmp.prepareForSigning(inputIndex, previousOutputScript.toArray, sighashType)
-  }
-
-  /**
    * hash a tx for signing
    *
    * @param inputIndex           index of the tx input that is being processed
@@ -470,6 +296,9 @@ case class Transaction(version: Long, txIn: Seq[TxIn], txOut: Seq[TxOut], lockTi
   def hashForSigning(inputIndex: Int, previousOutputScript: Seq[ScriptElt], sighashType: Int, amount: Satoshi, signatureVersion: Int): ByteVector32 =
     hashForSigning(inputIndex, Script.write(previousOutputScript), sighashType, amount, signatureVersion)
 
+  def hashForSigning(inputIndex: Int, previousOutputScript: ByteVector, sighashType: Int): ByteVector32 =
+    ByteVector32(ByteVector.view(kmp.hashForSigning(inputIndex, previousOutputScript.toArrayUnsafe, sighashType)))
+
   /**
    * @param inputIndex  index of the transaction input being signed
    * @param inputs      UTXOs spent by this transaction
@@ -478,18 +307,18 @@ case class Transaction(version: Long, txIn: Seq[TxIn], txOut: Seq[TxOut], lockTi
    * @param tapleaf_opt when spending a tapscript, the hash of the corresponding script leaf must be provided
    * @param annex_opt   (optional) taproot annex
    */
-  def hashForSigningSchnorr(inputIndex: Int, inputs: Seq[TxOut], sighashType: Int, sigVersion: Int, tapleaf_opt: Option[ByteVector32] = None, annex_opt: Option[ByteVector] = None): ByteVector32 = {
-    kmp.hashForSigningSchnorr(inputIndex, inputs.map(scala2kmp).asJava, sighashType, sigVersion, tapleaf_opt.map(scala2kmp).orNull, annex_opt.map(scala2kmp).orNull, null)
+  def hashForSigningSchnorr(inputIndex: Int, inputs: SpentOutputs, sighashType: Int, sigVersion: Int, tapleaf_opt: Option[ByteVector32] = None, annex_opt: Option[ByteVector] = None): ByteVector32 = {
+    kmp.hashForSigningSchnorr(inputIndex, inputs, sighashType, sigVersion, tapleaf_opt.map(scala2kmp).orNull, annex_opt.map(scala2kmp).orNull, null)
   }
 
   /** Use this function when spending a taproot key path. */
-  def hashForSigningTaprootKeyPath(inputIndex: Int, inputs: Seq[TxOut], sighashType: Int, annex_opt: Option[ByteVector] = None): ByteVector32 = {
-    kmp.hashForSigningTaprootKeyPath(inputIndex, inputs.map(scala2kmp).asJava, sighashType, annex_opt.map(scala2kmp).orNull)
+  def hashForSigningTaprootKeyPath(inputIndex: Int, inputs: SpentOutputs, sighashType: Int, annex_opt: Option[ByteVector] = None): ByteVector32 = {
+    kmp.hashForSigningTaprootKeyPath(inputIndex, inputs, sighashType, annex_opt.map(scala2kmp).orNull)
   }
 
   /** Use this function when spending a taproot script path. */
-  def hashForSigningTaprootScriptPath(inputIndex: Int, inputs: Seq[TxOut], sighashType: Int, tapleaf: ByteVector32, annex_opt: Option[ByteVector] = None): ByteVector32 = {
-    kmp.hashForSigningTaprootScriptPath(inputIndex, inputs.map(scala2kmp).asJava, sighashType, scala2kmp(tapleaf), annex_opt.map(scala2kmp).orNull)
+  def hashForSigningTaprootScriptPath(inputIndex: Int, inputs: SpentOutputs, sighashType: Int, tapleaf: ByteVector32, annex_opt: Option[ByteVector] = None): ByteVector32 = {
+    kmp.hashForSigningTaprootScriptPath(inputIndex, inputs, sighashType, scala2kmp(tapleaf), annex_opt.map(scala2kmp).orNull)
   }
 
   /**
@@ -562,7 +391,7 @@ case class Transaction(version: Long, txIn: Seq[TxIn], txOut: Seq[TxOut], lockTi
    * @return the schnorr signature of this tx for this specific tx input.
    */
   def signInputTaprootKeyPath(privateKey: PrivateKey, inputIndex: Int, inputs: Seq[TxOut], sighashType: Int, scriptTree_opt: Option[ScriptTree], annex_opt: Option[ByteVector] = None, auxrand32: Option[ByteVector32] = None): ByteVector64 = {
-    kmp.signInputTaprootKeyPath(privateKey, inputIndex, inputs.map(scala2kmp).asJava, sighashType, scriptTree_opt.map(scala2kmp).orNull, annex_opt.map(scala2kmp).orNull, auxrand32.map(scala2kmp).orNull)
+    kmp.signInputTaprootKeyPath(privateKey, inputIndex, SpentOutputs(inputs), sighashType, scriptTree_opt.map(scala2kmp).orNull, annex_opt.map(scala2kmp).orNull, auxrand32.map(scala2kmp).orNull)
   }
 
   /**
@@ -576,7 +405,11 @@ case class Transaction(version: Long, txIn: Seq[TxIn], txOut: Seq[TxOut], lockTi
    * @return the schnorr signature of this tx for this specific tx input and the given script leaf.
    */
   def signInputTaprootScriptPath(privateKey: PrivateKey, inputIndex: Int, inputs: Seq[TxOut], sighashType: Int, tapleaf: ByteVector32, annex_opt: Option[ByteVector] = None, auxrand32: Option[ByteVector32] = None): ByteVector64 = {
-    kmp.signInputTaprootScriptPath(privateKey, inputIndex, inputs.map(scala2kmp).asJava, sighashType, tapleaf, annex_opt.map(scala2kmp).orNull, auxrand32.map(scala2kmp).orNull)
+    kmp.signInputTaprootScriptPath(privateKey, inputIndex, SpentOutputs(inputs), sighashType, tapleaf, annex_opt.map(scala2kmp).orNull, auxrand32.map(scala2kmp).orNull)
+  }
+
+  def isWitnessStandard(inputs: Map[OutPoint, TxOut]): Boolean = {
+    kmp.isWitnessStandard(inputs.map { case (o, t) =>  scala2kmp(o) -> scala2kmp(t) }.asJava)
   }
 
   def correctlySpends(previousOutputs: Map[OutPoint, TxOut], scriptFlags: Int): Unit = {

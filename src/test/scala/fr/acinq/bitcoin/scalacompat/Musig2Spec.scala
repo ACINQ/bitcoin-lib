@@ -41,7 +41,7 @@ class Musig2Spec extends FunSuite {
 
     // This tx looks like any other tx that spends a p2tr output, with a single signature.
     val signedSpendingTx = spendingTx.updateWitness(0, Script.witnessKeyPathPay2tr(aggregateSig))
-    Transaction.correctlySpends(signedSpendingTx, Seq(tx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+    signedSpendingTx.correctlySpends(Seq(tx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
   }
 
   test("swap-in-potentiam example with musig2 and taproot") {
@@ -92,7 +92,7 @@ class Musig2Spec extends FunSuite {
       // Once they have each other's partial signature, they can aggregate them into a valid signature.
       val Right(sig) = Musig2.aggregateTaprootSignatures(Seq(userSig, serverSig), tx, 0, swapInTx.txOut, Seq(userPublicKey, serverPublicKey), publicNonces, Some(scriptTree))
       val signedTx = tx.updateWitness(0, Script.witnessKeyPathPay2tr(sig))
-      Transaction.correctlySpends(signedTx, Seq(swapInTx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+      signedTx.correctlySpends(Seq(swapInTx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
     }
 
     // Or it can be spent with only the user's signature, after a delay.
@@ -103,10 +103,10 @@ class Musig2Spec extends FunSuite {
         txOut = Seq(TxOut(10_000 sat, Script.pay2wpkh(userPublicKey))),
         lockTime = 0
       )
-      val sig = Transaction.signInputTaprootScriptPath(userRefundPrivateKey, tx, 0, swapInTx.txOut, SigHash.SIGHASH_DEFAULT, scriptTree.hash())
+      val sig = tx.signInputTaprootScriptPath(userRefundPrivateKey, 0, swapInTx.txOut, SigHash.SIGHASH_DEFAULT, scriptTree.hash())
       val witness = Script.witnessScriptPathPay2tr(aggregatedKey, scriptTree, ScriptWitness(Seq(sig)), scriptTree)
       val signedTx = tx.updateWitness(0, witness)
-      Transaction.correctlySpends(signedTx, Seq(swapInTx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+      signedTx.correctlySpends(Seq(swapInTx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
     }
   }
 

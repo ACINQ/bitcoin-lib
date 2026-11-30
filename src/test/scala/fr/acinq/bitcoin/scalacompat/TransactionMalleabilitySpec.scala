@@ -36,7 +36,7 @@ class TransactionMalleabilitySpec extends FlatSpec {
 
     // step #2: sign the unsigned tx
     // signature script: push signature and public key
-    val sig = Transaction.signInput(unsignedTx, 0, prevTx.txOut(1).publicKeyScript, SigHash.SIGHASH_ALL, 0 sat, SigVersion.SIGVERSION_BASE, privateKey)
+    val sig = unsignedTx.signInput(0, prevTx.txOut(1).publicKeyScript, SigHash.SIGHASH_ALL, 0 sat, SigVersion.SIGVERSION_BASE, privateKey)
     val signatureScript = OP_PUSHDATA(sig) :: OP_PUSHDATA(privateKey.publicKey) :: Nil
 
     val tx1 = Transaction(version = 1,
@@ -49,7 +49,7 @@ class TransactionMalleabilitySpec extends FlatSpec {
       txOut = unsignedTx.txOut,
       lockTime = 0)
 
-    Transaction.correctlySpends(tx1, Seq(prevTx), ScriptFlags.MANDATORY_SCRIPT_VERIFY_FLAGS)
+    tx1.correctlySpends(Seq(prevTx), ScriptFlags.MANDATORY_SCRIPT_VERIFY_FLAGS)
 
     // step #3: modify tx2 to obtain another valid tx that sends the same output to the same address, without knowing the private key
     // this modified tx would have a different tx id. this is something anyone could do. it means that you cannot rely
@@ -65,11 +65,11 @@ class TransactionMalleabilitySpec extends FlatSpec {
       lockTime = 0)
 
     assert(tx1.txid != tx2.txid)
-    Transaction.correctlySpends(tx2, Seq(prevTx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+    tx2.correctlySpends(Seq(prevTx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
 
     // but it would fail if we enforce the "sig script should only push data" rule
     intercept[RuntimeException] {
-      Transaction.correctlySpends(tx2, Seq(prevTx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS | ScriptFlags.SCRIPT_VERIFY_SIGPUSHONLY)
+      tx2.correctlySpends(Seq(prevTx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS | ScriptFlags.SCRIPT_VERIFY_SIGPUSHONLY)
     }
   }
 }
