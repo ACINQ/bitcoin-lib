@@ -176,9 +176,9 @@ object Transaction extends BtcSerializer[Transaction] {
     fr.acinq.bitcoin.Transaction.validate(input)
   }
 
-  def baseSize(tx: Transaction, protocolVersion: Long = PROTOCOL_VERSION): Int = fr.acinq.bitcoin.Transaction.baseSize(scala2kmp(tx), protocolVersion)
+  def baseSize(tx: Transaction, protocolVersion: Long = PROTOCOL_VERSION): Int = tx.kmp.baseSize(protocolVersion)
 
-  def totalSize(tx: Transaction, protocolVersion: Long = PROTOCOL_VERSION): Int = fr.acinq.bitcoin.Transaction.totalSize(scala2kmp(tx), protocolVersion)
+  def totalSize(tx: Transaction, protocolVersion: Long = PROTOCOL_VERSION): Int = tx.kmp.totalSize(protocolVersion)
 
   def weight(tx: Transaction, protocolVersion: Long = PROTOCOL_VERSION): Int = totalSize(tx, protocolVersion) + 3 * baseSize(tx, protocolVersion)
 
@@ -207,7 +207,7 @@ object Transaction extends BtcSerializer[Transaction] {
    * @return a hash which can be used to sign the referenced tx input
    */
   def hashForSigning(tx: Transaction, inputIndex: Int, previousOutputScript: ByteVector, sighashType: Int): ByteVector32 = {
-    ByteVector32(ByteVector.view(fr.acinq.bitcoin.Transaction.hashForSigning(tx, inputIndex, previousOutputScript.toArrayUnsafe, sighashType)))
+    ByteVector32(ByteVector.view(tx.hashForSigning(inputIndex, previousOutputScript.toArrayUnsafe, sighashType)))
   }
 
   /**

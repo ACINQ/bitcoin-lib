@@ -1,6 +1,7 @@
 package fr.acinq.bitcoin.scalacompat
 
 import fr.acinq.bitcoin
+import fr.acinq.bitcoin.SpentOutputs
 import fr.acinq.bitcoin.scalacompat.Crypto.{PublicKey, XonlyPublicKey}
 import fr.acinq.bitcoin.scalacompat.KotlinUtils._
 import scodec.bits.ByteVector
@@ -31,14 +32,17 @@ object Script {
 
   def isNativeWitnessScript(script: Seq[ScriptElt]): Boolean = bitcoin.Script.isNativeWitnessScript(script.map(scala2kmp).asJava)
 
-  def isNativeWitnessScript(script: ByteVector): Boolean = isNativeWitnessScript(parse(script))
+  def isNativeWitnessScript(script: ByteVector): Boolean = bitcoin.Script.isNativeWitnessScript(script)
 
   def getWitnessVersion(script: Seq[ScriptElt]): Option[Int] = bitcoin.Script.getWitnessVersion(script.map(scala2kmp).asJava) match {
     case null => None
     case version => Some(version)
   }
 
-  def getWitnessVersion(script: ByteVector): Option[Int] = getWitnessVersion(parse(script))
+  def getWitnessVersion(script: ByteVector): Option[Int] = bitcoin.Script.getWitnessVersion(script) match {
+    case null => None
+    case version => Some(version)
+  }
 
   def checkLockTime(lockTime: Long, tx: Transaction, inputIndex: Int): Boolean = bitcoin.Script.INSTANCE.checkLockTime(lockTime, tx, inputIndex)
 
@@ -63,7 +67,7 @@ object Script {
    */
   class Runner(context: Context, scriptFlag: Int = MANDATORY_SCRIPT_VERIFY_FLAGS) {
 
-    private val runner = new bitcoin.Script.Runner(new bitcoin.Script.Context(context.tx, context.inputIndex, context.amount, context.prevouts.map(scala2kmp).asJava), scriptFlag)
+    private val runner = new bitcoin.Script.Runner(new bitcoin.Script.Context(context.tx, context.inputIndex, context.amount, new SpentOutputs(context.prevouts.map(scala2kmp).asJava)), scriptFlag)
 
     def verifyWitnessProgram(witness: ScriptWitness, witnessVersion: Long, program: ByteVector, isP2sh: Boolean = false): Unit = runner.verifyWitnessProgram(witness, witnessVersion, program.toArrayUnsafe, isP2sh)
 
@@ -187,10 +191,13 @@ object Script {
 
   def pay2trOutputKey(script: Seq[ScriptElt]): Option[XonlyPublicKey] = bitcoin.Script.pay2trOutputKey(script.map(scala2kmp).asJava) match {
     case null => None
-    case outputKey => Some(kmp2scala(outputKey))
+    case key => Some(key)
   }
 
-  def pay2trOutputKey(script: ByteVector): Option[XonlyPublicKey] = pay2trOutputKey(parse(script))
+  def pay2trOutputKey(script: ByteVector): Option[XonlyPublicKey] = bitcoin.Script.pay2trOutputKey(script) match {
+    case null => None
+    case key => Some(key)
+  }
 
   /** NB: callers must ensure that they use the correct taproot tweak when generating their signature. */
   def witnessKeyPathPay2tr(sig: ByteVector64, sighash: Int = bitcoin.SigHash.SIGHASH_DEFAULT): ScriptWitness = bitcoin.Script.witnessKeyPathPay2tr(sig, sighash)
