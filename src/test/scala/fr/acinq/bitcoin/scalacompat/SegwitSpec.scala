@@ -7,7 +7,7 @@ import org.scalatest.FunSuite
 import scodec.bits._
 
 class SegwitSpec extends FunSuite {
-  val pversion: Int = Protocol.PROTOCOL_VERSION
+  private val pversion = Protocol.PROTOCOL_VERSION
 
   test("tx serialization with witness") {
     // see https://github.com/bitcoin/bips/blob/master/bip-0143.mediawiki#Example
