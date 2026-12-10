@@ -7,7 +7,7 @@ import org.scalatest.FunSuite
 import scodec.bits._
 
 class SegwitSpec extends FunSuite {
-  val pversion: Int = Protocol.PROTOCOL_VERSION
+  private val pversion = Protocol.PROTOCOL_VERSION
 
   test("tx serialization with witness") {
     // see https://github.com/bitcoin/bips/blob/master/bip-0143.mediawiki#Example
@@ -25,7 +25,7 @@ class SegwitSpec extends FunSuite {
 
   test("tx hash") {
     val tx = Transaction.read("0100000002fff7f7881a8099afa6940d42d1e7f6362bec38171ea3edf433541db4e4ad969f0000000000eeffffffef51e1b804cc89d182d279655c3aa89e815b1b309fe287d9b2b55d57b90ec68a0100000000ffffffff02202cb206000000001976a9148280b37df378db99f66f85c95a783a76ac7a6d5988ac9093510d000000001976a9143bde42dbee7e4dbe6a21b2d50ce2f0167faa815988ac11000000")
-    val hash: ByteVector = Transaction.hashForSigning(tx, 1, hex"76a9141d0f172a0ecb48aee1be1f2687d2963ae33f71a188ac", SigHash.SIGHASH_ALL, 600000000 sat, 1)
+    val hash: ByteVector = tx.hashForSigning(1, hex"76a9141d0f172a0ecb48aee1be1f2687d2963ae33f71a188ac", SigHash.SIGHASH_ALL, 600000000 sat, 1)
     assert(hash == hex"c37af31116d1b27caf68aae9e3ac82f1477929014d5b917657d0eb49478cb670")
 
     val priv = PrivateKey(hex"619c335025c7f4012e556c2a58b2506e30b8511b53ade95ea316fd8c3286feb901")
@@ -61,7 +61,7 @@ class SegwitSpec extends FunSuite {
   test("tx p2pkh verification") {
     val tx1 = Transaction.read("01000000016e21b8c625d9955e48de0a6bbcd57b03624620a93536ddacabc19d024c330f04010000006a47304402204d34da42ad349a1c93e2bea2933c0bfb3dae6b06b01fa800315231139d3a8f8002204b5984f64b2564ff4fcdb67ae28ba94172681dead36e2ba64532795e30d4a030012102edc343e7c422e94cca4c2a87a4f7ce54594c1b68682bbeefa130295e471ac019ffffffff0180f0fa02000000001600140f66351d05269952302a607b4d6fb69517387a9700000000", Protocol.PROTOCOL_VERSION)
     val tx2 = Transaction.read("0100000000010146cf03f5df6e9a36b1409e66791dea53b22cb330e51239ebd15f12d269e0adc40000000000ffffffff0180f0fa02000000001600140f66351d05269952302a607b4d6fb69517387a9702483045022100b2b47d485f897c428b284eefc5f0e0bf854aac0ac9de21d5eb4984eec8bd21d702206ab2c763bf8c95e2aa924c628dd696adff659fed9cff1d7ed2bc617206ab06e5012102edc343e7c422e94cca4c2a87a4f7ce54594c1b68682bbeefa130295e471ac01900000000", Protocol.PROTOCOL_VERSION)
-    Transaction.correctlySpends(tx2, Seq(tx1), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+    tx2.correctlySpends(Seq(tx1), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
   }
 
   test("create p2wpkh tx") {
@@ -82,10 +82,10 @@ class SegwitSpec extends FunSuite {
         txOut = TxOut(0.039 btc, Script.pay2wpkh(pub1)) :: Nil,
         lockTime = 0
       )
-      val sig = Transaction.signInput(tmp, 0, tx1.txOut.head.publicKeyScript, SigHash.SIGHASH_ALL, 0 sat, SigVersion.SIGVERSION_BASE, priv1)
+      val sig = tmp.signInput(0, tx1.txOut.head.publicKeyScript, SigHash.SIGHASH_ALL, 0 sat, SigVersion.SIGVERSION_BASE, priv1)
       tmp.updateSigScript(0, OP_PUSHDATA(sig) :: OP_PUSHDATA(priv1.publicKey) :: Nil)
     }
-    Transaction.correctlySpends(tx2, Seq(tx1), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+    tx2.correctlySpends(Seq(tx1), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
     assert(tx2.txid == TxId.fromValidHex("f25b3fecc9652466926237d96e4bc7ee2c984051fe48e61417aba218af5570c3"))
     assert(Script.pay2trOutputKey(tx2.txOut.head.publicKeyScript).isEmpty)
     // this tx was published on testnet as f25b3fecc9652466926237d96e4bc7ee2c984051fe48e61417aba218af5570c3
@@ -100,12 +100,12 @@ class SegwitSpec extends FunSuite {
       // mind this: the pubkey script used for signing is not the prevout pubscript (which is just a push
       // of the pubkey hash), but the actual script that is evaluated by the script engine, in this case a PAY2PKH script
       val pubKeyScript = Script.pay2pkh(pub1)
-      val sig = Transaction.signInput(tmp, 0, pubKeyScript, SigHash.SIGHASH_ALL, tx2.txOut.head.amount, SigVersion.SIGVERSION_WITNESS_V0, priv1)
+      val sig = tmp.signInput(0, pubKeyScript, SigHash.SIGHASH_ALL, tx2.txOut.head.amount, SigVersion.SIGVERSION_WITNESS_V0, priv1)
       val witness = ScriptWitness(Seq(sig, pub1.value))
       tmp.updateWitness(0, witness)
     }
 
-    Transaction.correctlySpends(tx3, Seq(tx2), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+    tx3.correctlySpends(Seq(tx2), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
     assert(tx3.txid == TxId.fromValidHex("739e7cba97af259d2c089690adea00aa78b1c8d7995aa9377be58fe5332378aa"))
     // this tx was published on testnet as 739e7cba97af259d2c089690adea00aa78b1c8d7995aa9377be58fe5332378aa
   }
@@ -136,11 +136,11 @@ class SegwitSpec extends FunSuite {
         txOut = TxOut(0.049 btc, Script.pay2wsh(redeemScript)) :: Nil,
         lockTime = 0
       )
-      val sig = Transaction.signInput(tmp, 0, tx1.txOut(1).publicKeyScript, SigHash.SIGHASH_ALL, 0 sat, SigVersion.SIGVERSION_BASE, priv1)
+      val sig = tmp.signInput(0, tx1.txOut(1).publicKeyScript, SigHash.SIGHASH_ALL, 0 sat, SigVersion.SIGVERSION_BASE, priv1)
       tmp.updateSigScript(0, OP_PUSHDATA(sig) :: OP_PUSHDATA(priv1.publicKey) :: Nil)
       //Transaction.sign(tmp, Seq(SignData(tx1.txOut(1).publicKeyScript, priv1)))
     }
-    Transaction.correctlySpends(tx2, Seq(tx1), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+    tx2.correctlySpends(Seq(tx1), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
     assert(tx2.txid == TxId.fromValidHex("2f8360a06a31ca642d717b1857aa86b3306fc554fa9c437d88b4bc61b7f2b3e9"))
     assert(Script.pay2trOutputKey(tx2.txOut.head.publicKeyScript).isEmpty)
     // this tx was published on testnet as 2f8360a06a31ca642d717b1857aa86b3306fc554fa9c437d88b4bc61b7f2b3e9
@@ -153,13 +153,13 @@ class SegwitSpec extends FunSuite {
         lockTime = 0
       )
       val pubKeyScript = Script.write(Script.createMultiSigMofN(2, Seq(pub2, pub3)))
-      val sig2 = Transaction.signInput(tmp, 0, pubKeyScript, SigHash.SIGHASH_ALL, tx2.txOut.head.amount, SigVersion.SIGVERSION_WITNESS_V0, priv2)
-      val sig3 = Transaction.signInput(tmp, 0, pubKeyScript, SigHash.SIGHASH_ALL, tx2.txOut.head.amount, SigVersion.SIGVERSION_WITNESS_V0, priv3)
+      val sig2 = tmp.signInput(0, pubKeyScript, SigHash.SIGHASH_ALL, tx2.txOut.head.amount, SigVersion.SIGVERSION_WITNESS_V0, priv2)
+      val sig3 = tmp.signInput(0, pubKeyScript, SigHash.SIGHASH_ALL, tx2.txOut.head.amount, SigVersion.SIGVERSION_WITNESS_V0, priv3)
       val witness = ScriptWitness(Seq(ByteVector.empty, sig2, sig3, pubKeyScript))
       tmp.updateWitness(0, witness)
     }
 
-    Transaction.correctlySpends(tx3, Seq(tx2), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+    tx3.correctlySpends(Seq(tx2), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
     assert(tx3.txid == TxId.fromValidHex("4817f79def9d9f559ddaa636f0c196e79f31bc959feead77b4151733114c652a"))
     // this tx was published on testnet as 4817f79def9d9f559ddaa636f0c196e79f31bc959feead77b4151733114c652a
   }
@@ -186,12 +186,12 @@ class SegwitSpec extends FunSuite {
         lockTime = 0
       )
       val pubKeyScript = Script.pay2pkh(pub1)
-      val sig = Transaction.signInput(tmp, 0, pubKeyScript, SigHash.SIGHASH_ALL, tx.txOut(1).amount, SigVersion.SIGVERSION_WITNESS_V0, priv1)
+      val sig = tmp.signInput(0, pubKeyScript, SigHash.SIGHASH_ALL, tx.txOut(1).amount, SigVersion.SIGVERSION_WITNESS_V0, priv1)
       val witness = ScriptWitness(Seq(sig, pub1.value))
       tmp.updateSigScript(0, OP_PUSHDATA(script) :: Nil).updateWitness(0, witness)
     }
 
-    Transaction.correctlySpends(tx1, Seq(tx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+    tx1.correctlySpends(Seq(tx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
     assert(tx1.txid === TxId.fromValidHex("4807cb10f50df84acd7766245133f902d22d91b7e8bfe77c4bbcb0cf9b017a86"))
     // this tx was published on testnet as 4807cb10f50df84acd7766245133f902d22d91b7e8bfe77c4bbcb0cf9b017a86
   }

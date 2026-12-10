@@ -13,7 +13,7 @@ class TaprootSpec extends FunSuite {
   test("check taproot signatures") {
     // derive BIP86 wallet key
     val (_, master) = DeterministicWallet.ExtendedPrivateKey.decode("tprv8ZgxMBicQKsPeQQADibg4WF7mEasy3piWZUHyThAzJCPNgMHDVYhTCVfev3jFbDhcYm4GimeFMbbi9z1d9rfY1aL5wfJ9mNebQ4thJ62EJb")
-    val key = DeterministicWallet.derivePrivateKey(master, "86'/1'/0'/0/1")
+    val key = master.derivePrivateKey("86'/1'/0'/0/1")
     val internalKey = key.publicKey.xOnly
     val script = Script.pay2tr(internalKey, KeyPathTweak)
     val (outputKey, _) = internalKey.outputKey(TaprootTweak.KeyPathTweak)
@@ -39,7 +39,7 @@ class TaprootSpec extends FunSuite {
     }
 
     // check that tx1's signature is valid
-    val hash = tx1.hashForSigningSchnorr(0, tx.txOut.head :: Nil, sighashType, SigVersion.SIGVERSION_TAPROOT)
+    val hash = tx1.hashForSigningSchnorr(0, SpentOutputs(tx.txOut.head :: Nil), sighashType, SigVersion.SIGVERSION_TAPROOT)
     assert(Crypto.verifySignatureSchnorr(hash, sig, outputKey))
 
     // re-create signature

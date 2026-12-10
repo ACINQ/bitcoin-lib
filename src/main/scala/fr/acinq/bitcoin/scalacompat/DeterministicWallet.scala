@@ -132,55 +132,6 @@ object DeterministicWallet {
    */
   def generate(seed: ByteVector): ExtendedPrivateKey = ExtendedPrivateKey(bitcoin.DeterministicWallet.generate(seed))
 
-  /**
-   *
-   * @param input extended private key
-   * @return the public key for this private key
-   */
-  def publicKey(input: ExtendedPrivateKey): ExtendedPublicKey =  ExtendedPublicKey(input.priv.extendedPublicKey)
-
-  /**
-   *
-   * @param input extended public key
-   * @return the fingerprint for this public key
-   */
-  def fingerprint(input: ExtendedPublicKey): Long = input.pub.fingerprint()
-
-  /**
-   *
-   * @param input extended private key
-   * @return the fingerprint for this private key (which is based on the corresponding public key)
-   */
-  def fingerprint(input: ExtendedPrivateKey): Long = input.priv.fingerprint()
-
-  /**
-   *
-   * @param parent extended private key
-   * @param index  index of the child key
-   * @return the derived private key at the specified index
-   */
-  def derivePrivateKey(parent: ExtendedPrivateKey, index: Long): ExtendedPrivateKey = ExtendedPrivateKey(parent.priv.derivePrivateKey(index))
-
-  /**
-   *
-   * @param parent extended public key
-   * @param index  index of the child key
-   * @return the derived public key at the specified index
-   */
-  def derivePublicKey(parent: ExtendedPublicKey, index: Long): ExtendedPublicKey = parent.derivePublicKey(index)
-
-  def derivePrivateKey(parent: ExtendedPrivateKey, chain: Seq[Long]): ExtendedPrivateKey = parent.derivePrivateKey(chain)
-
-  def derivePrivateKey(parent: ExtendedPrivateKey, keyPath: KeyPath): ExtendedPrivateKey = derivePrivateKey(parent, keyPath.path)
-
-  def derivePrivateKey(parent: ExtendedPrivateKey, path: String): ExtendedPrivateKey = derivePrivateKey(parent, KeyPath(path))
-
-  def derivePublicKey(parent: ExtendedPublicKey, chain: Seq[Long]): ExtendedPublicKey = parent.derivePublicKey(chain)
-
-  def derivePublicKey(parent: ExtendedPublicKey, keyPath: KeyPath): ExtendedPublicKey = derivePublicKey(parent, keyPath.path)
-
-  def derivePublicKey(parent: ExtendedPublicKey, path: String): ExtendedPublicKey = derivePublicKey(parent, KeyPath(path))
-
   // p2pkh mainnet
   val xprv: Int = bitcoin.DeterministicWallet.xprv
   val xpub: Int = bitcoin.DeterministicWallet.xpub

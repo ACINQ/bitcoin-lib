@@ -86,6 +86,8 @@ object KotlinUtils {
 
   implicit def scala2kmp(input: TxOut): bitcoin.TxOut = new bitcoin.TxOut(input.amount, input.publicKeyScript)
 
+  implicit def scala2kmp(input: SpentOutputs): bitcoin.SpentOutputs = new bitcoin.SpentOutputs(input.outputs.map(scala2kmp).asJava)
+
   implicit def kmp2scala(input: bitcoin.Transaction): Transaction = Transaction(input.version, input.txIn.asScala.toList.map(kmp2scala), input.txOut.asScala.toList.map(kmp2scala), input.lockTime)
 
   implicit def scala2kmp(input: Transaction): bitcoin.Transaction = input.kmp
@@ -137,12 +139,14 @@ object KotlinUtils {
   }
 
   implicit def scala2kmp(input: ScriptElt): bitcoin.ScriptElt = input match {
-    case OP_PUSHDATA(data, _) => new bitcoin.OP_PUSHDATA(data)
+    case OP_PUSHDATA(data, code) => new bitcoin.OP_PUSHDATA(data, code)
+    case OP_INVALID(code)        => new bitcoin.OP_INVALID(code)
     case _ => scriptEltMapScala2Kmp(input)
   }
 
   implicit def kmp2scala(input: bitcoin.ScriptElt): ScriptElt = input match {
-    case oppushdata: bitcoin.OP_PUSHDATA => OP_PUSHDATA(oppushdata.data, oppushdata.opCode)
+    case op: bitcoin.OP_PUSHDATA => OP_PUSHDATA(op.data, op.opCode)
+    case op: bitcoin.OP_INVALID  => OP_INVALID(op.getCode)
     case _ => scriptEltMapKmp2Scala2Map(input)
   }
 
@@ -166,6 +170,9 @@ object KotlinUtils {
     OP_14 -> bitcoin.OP_14.INSTANCE,
     OP_15 -> bitcoin.OP_15.INSTANCE,
     OP_16 -> bitcoin.OP_16.INSTANCE,
+    OP_PUSHDATA1 -> bitcoin.OP_PUSHDATA1.INSTANCE,
+    OP_PUSHDATA2 -> bitcoin.OP_PUSHDATA2.INSTANCE,
+    OP_PUSHDATA4 -> bitcoin.OP_PUSHDATA4.INSTANCE,
     OP_NOP -> bitcoin.OP_NOP.INSTANCE,
     OP_VER -> bitcoin.OP_VER.INSTANCE,
     OP_IF -> bitcoin.OP_IF.INSTANCE,
